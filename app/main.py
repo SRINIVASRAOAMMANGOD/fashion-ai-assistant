@@ -1,6 +1,7 @@
 from app.retrieval.chroma_store import ChromaStore
 from app.embeddings.clip_embedder import FashionEmbedder
-
+from app.recommendation.user_filter import UserFilter
+from app.recommendation.compatibility_engine import CompatibilityEngine
 query = "formal office outfit"
 
 embedder = FashionEmbedder()
@@ -15,7 +16,29 @@ results = store.retrieve(
     top_k=5
 )
 
-print("\nRetrieved Products:\n")
+# print("\nRetrieved Products:\n")
 
-for item in results["metadatas"][0]:
-    print(item)
+# for item in results["metadatas"][0]:
+#     print(item)
+
+engine = CompatibilityEngine()
+
+items = engine.get_compatible_items(
+    "myntra_30308778"
+)
+
+# print(items)
+
+
+user_filter = UserFilter()
+
+filtered_products = user_filter.filter_products(
+    product_ids=items,
+    gender="women",
+occasion="casual"
+)
+
+print("\nFiltered Products:\n")
+
+for product in filtered_products:
+    print(product)

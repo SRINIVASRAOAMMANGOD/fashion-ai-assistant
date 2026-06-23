@@ -3,6 +3,9 @@ Dataset Analysis Script.
 
 Analyzes the products and outfits datasets to print out basic stats,
 column structures, missing values, and attribute distributions.
+
+python -m scripts.dataset_analysis
+
 """
 
 import pandas as pd

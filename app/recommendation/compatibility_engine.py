@@ -1,48 +1,48 @@
-"""
-Compatibility Engine module.
-
-Evaluates aesthetic and style compatibility between multiple fashion items.
-"""
-
-from typing import List, Dict, Any
-from app.recommendation.fashion_graph import FashionGraph
+import pandas as pd
 
 
 class CompatibilityEngine:
-    """
-    Computes compatibility scores for sets of fashion items to construct harmonious outfits.
-    """
 
-    def __init__(self, graph: FashionGraph):
-        """
-        Initializes the compatibility engine.
+    def __init__(
+        self,
+        outfits_path="data/outfits.csv"
+    ):
+        self.outfits = pd.read_csv(
+            outfits_path
+        )
 
-        Args:
-            graph (FashionGraph): The established graph of fashion items.
-        """
-        self.graph = graph
+    def get_compatible_items(
+        self,
+        product_id
+    ):
 
-    def score_outfit(self, item_ids: List[str]) -> float:
-        """
-        Calculates a compatibility score for a set of item IDs.
+        compatible = []
 
-        Args:
-            item_ids (List[str]): List of fashion item IDs.
+        id_columns = [
+            "hero_id",
+            "second_id",
+            "layer_id",
+            "footwear_id",
+            "accessory_1_id",
+            "accessory_2_id"
+        ]
 
-        Returns:
-            float: Score representing outfit cohesion (e.g., from 0.0 to 1.0).
-        """
-        return 1.0
+        for _, row in self.outfits.iterrows():
 
-    def get_compatible_items(self, item_id: str, target_category: str) -> List[Dict[str, Any]]:
-        """
-        Suggests items from a specific category that are compatible with a given base item.
+            outfit_items = []
 
-        Args:
-            item_id (str): The seed item ID.
-            target_category (str): The category of items to suggest (e.g., "shoes").
+            for col in id_columns:
 
-        Returns:
-            List[Dict[str, Any]]: List of compatible items with compatibility metrics.
-        """
-        return []
+                if pd.notna(row[col]):
+                    outfit_items.append(
+                        str(row[col])
+                    )
+
+            if product_id in outfit_items:
+
+                for item in outfit_items:
+
+                    if item != product_id:
+                        compatible.append(item)
+
+        return list(set(compatible))
