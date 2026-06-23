@@ -1,30 +1,41 @@
 """
 Dataset Analysis Script.
 
-Performs basic analysis and validation of the product and outfit catalog CSV files.
+Analyzes the products and outfits datasets to print out basic stats,
+column structures, missing values, and attribute distributions.
 """
 
 import pandas as pd
-from app.utils.config import Config
 
+# Load datasets
+products_df = pd.read_csv("data/products.csv")
+outfits_df = pd.read_csv("data/outfits.csv")
 
-def analyze_datasets() -> None:
-    """
-    Loads product and outfit metadata and prints summary analytics.
-    """
-    config = Config()
-    print("Starting dataset analysis...")
+# Print sizes
+print("=== Dataset Sizes ===")
+print(f"Total products: {len(products_df)}")
+print(f"Total outfits: {len(outfits_df)}\n")
 
-    try:
-        products_df = pd.read_csv(config.products_csv_path)
-        outfits_df = pd.read_csv(config.outfits_csv_path)
-        print(f"Total Products loaded: {len(products_df)}")
-        print(f"Total Outfits loaded: {len(outfits_df)}")
-    except Exception as e:
-        print(f"Error loading datasets: {e}")
+# Print columns
+print("=== Product Columns ===")
+print(list(products_df.columns))
+print("\n=== Outfit Columns ===")
+print(list(outfits_df.columns), "\n")
 
-    print("Dataset analysis complete.")
+# Print missing values count
+print("=== Missing Values in Products ===")
+print(products_df.isnull().sum()[products_df.isnull().sum() > 0])
+print("\n=== Missing Values in Outfits ===")
+print(outfits_df.isnull().sum()[outfits_df.isnull().sum() > 0], "\n")
 
+# Print attribute distributions
+print("=== Gender Distribution ===")
+print("Products:\n", products_df["gender"].value_counts(dropna=False))
+print("\nOutfits:\n", outfits_df["gender"].value_counts(dropna=False), "\n")
 
-if __name__ == "__main__":
-    analyze_datasets()
+print("=== Occasion Distribution ===")
+print("Products:\n", products_df["occasion"].value_counts(dropna=False))
+print("\nOutfits:\n", outfits_df["occasion"].value_counts(dropna=False), "\n")
+
+print("=== Category Distribution in Products ===")
+print(products_df["category"].value_counts(dropna=False))
