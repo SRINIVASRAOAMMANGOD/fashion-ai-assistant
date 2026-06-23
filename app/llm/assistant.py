@@ -1,53 +1,75 @@
-"""
-Aesthetic Stylist LLM Assistant module.
+from openai import OpenAI
+from dotenv import load_dotenv
+import os
+import json
 
-Parses user queries and generates styled suggestions.
-"""
-
-from typing import List, Dict, Any
+load_dotenv()
 
 
 class FashionAssistant:
-    """
-    Interfaces with Google Gemini LLMs to parse natural language requests and explain matching recommendations.
-    """
 
-    def __init__(self, api_key: str = None):
-        """
-        Initializes the assistant.
+    def __init__(self):
 
-        Args:
-            api_key (str, optional): Google Gemini API Key.
-        """
-        self.api_key = api_key
+        self.client = OpenAI(
+            base_url="https://openrouter.ai/api/v1",
+            api_key=os.getenv("OPENROUTER_API_KEY")
+        )
 
-    def parse_user_intent(self, query: str) -> Dict[str, Any]:
-        """
-        Extracts catalog filters and price constraints from raw prompts.
+    def extract_intent(self, query):
 
-        Args:
-            query (str): Styling prompt.
+        prompt = f"""
+Extract fashion preferences from the query.
 
-        Returns:
-            Dict[str, Any]: Extracted attributes.
-        """
-        return {
-            "query": query,
-            "filters": {},
-            "budget": None,
-        }
+Return JSON only.
 
-    def generate_styling_explanation(
-        self, outfit_items: List[Dict[str, Any]], query: str
-    ) -> str:
-        """
-        Creates stylized explanation detailing why these garments work together.
+Fields:
+- gender
+- occasion
+- style
 
-        Args:
-            outfit_items (List[Dict[str, Any]]): Curated product attributes.
-            query (str): Styling prompt.
+Query:
+{query}
+"""
 
-        Returns:
-            str: Styling explanation description.
-        """
-        return "This outfit coordinates matching items selected based on your query preferences."
+        response = self.client.chat.completions.create(
+            model=os.getenv(
+                "OPENROUTER_MODEL",
+                "google/gemini-2.5-flash"
+            ),
+            max_tokens=100,
+            messages=[
+                {
+                    "role": "user",
+                    "content": prompt
+                }
+            ]
+        )
+
+        return response.choices[0].message.content
+
+    def generate_explanation(self, outfit):
+
+        prompt = f"""
+Explain why this outfit is a good recommendation.
+
+Outfit:
+{outfit}
+
+Keep answer under 3 sentences.
+"""
+
+        response = self.client.chat.completions.create(
+            model=os.getenv(
+                "OPENROUTER_MODEL",
+                "google/gemini-2.5-flash"
+            ),
+            max_tokens=150,
+            messages=[
+                {
+                    "role": "user",
+                    "content": prompt
+                }
+            ]
+        )
+
+        return response.choices[0].message.content

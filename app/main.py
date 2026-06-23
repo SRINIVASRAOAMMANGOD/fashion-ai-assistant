@@ -1,6 +1,7 @@
 from app.retrieval.chroma_store import ChromaStore
 from app.embeddings.clip_embedder import FashionEmbedder
 from app.recommendation.user_filter import UserFilter
+from app.llm.assistant import FashionAssistant
 from app.recommendation.compatibility_engine import CompatibilityEngine
 query = "formal office outfit"
 
@@ -42,3 +43,20 @@ print("\nFiltered Products:\n")
 
 for product in filtered_products:
     print(product)
+
+
+assistant = FashionAssistant()
+
+intent = assistant.extract_intent(
+    "I need a casual outfit for a beach vacation"
+)
+
+print(intent)
+explanation = assistant.generate_explanation(
+    """
+    Women Lace-Up Fastening Sneakers
+    Women Solid Bright Blue Bonnet Midi Skirt
+    """
+)
+
+print(explanation)
