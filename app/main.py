@@ -1,15 +1,37 @@
 from app.retrieval.chroma_store import ChromaStore
 from app.embeddings.clip_embedder import FashionEmbedder
-from app.recommendation.user_filter import UserFilter
-from app.llm.assistant import FashionAssistant
-from app.recommendation.ranker import OutfitRanker
 from app.recommendation.compatibility_engine import CompatibilityEngine
-query = "formal office outfit"
+from app.recommendation.user_filter import UserFilter
+from app.recommendation.ranker import OutfitRanker
+from app.llm.assistant import FashionAssistant
+from app.embeddings.clip_embedder import FashionEmbedder
 
 embedder = FashionEmbedder()
-query_embedding = embedder.embed_text(query)
 
-query_embedding = query_embedding.squeeze().tolist()
+embedding = embedder.embed_text(
+    "beach casual outfit"
+)
+
+print(embedding.shape)
+query = "I need a casual outfit for women"
+
+# Step 1 - Intent Extraction
+assistant = FashionAssistant()
+
+intent = assistant.extract_intent(query)
+
+print("\nIntent:\n")
+print(intent)
+
+# Step 2 - Retrieval
+embedder = FashionEmbedder()
+
+query_embedding = (
+    embedder
+    .embed_text(query)
+    .squeeze()
+    .tolist()
+)
 
 store = ChromaStore()
 
@@ -18,50 +40,31 @@ results = store.retrieve(
     top_k=5
 )
 
-# print("\nRetrieved Products:\n")
+print("\nRetrieved:\n")
+print(results["metadatas"][0])
 
-# for item in results["metadatas"][0]:
-#     print(item)
-
+# Step 3 - Compatibility
 engine = CompatibilityEngine()
 
+first_product_id = results["ids"][0][0]
+
 items = engine.get_compatible_items(
-    "myntra_30308778"
+    first_product_id
 )
 
-# print(items)
+print("\nCompatible Items:\n")
+print(items)
 
-
+# Step 4 - User Filter
 user_filter = UserFilter()
 
 filtered_products = user_filter.filter_products(
     product_ids=items,
     gender="women",
-occasion="casual"
+    occasion="casual"
 )
 
-# print("\nFiltered Products:\n")
-
-# for product in filtered_products:
-#     print(product)
-
-
-# assistant = FashionAssistant()
-
-# intent = assistant.extract_intent(
-#     "I need a casual outfit for a beach vacation"
-# )
-
-# print(intent)
-# explanation = assistant.generate_explanation(
-#     """
-#     Women Lace-Up Fastening Sneakers
-#     Women Solid Bright Blue Bonnet Midi Skirt
-#     """
-# )
-
-# print(explanation)
-
+# Step 5 - Ranking
 ranker = OutfitRanker()
 
 ranked = ranker.rank(
@@ -73,3 +76,11 @@ print("\nRanked Products:\n")
 
 for item in ranked:
     print(item)
+
+# Step 6 - Explanation
+explanation = assistant.generate_explanation(
+    str(ranked)
+)
+
+print("\nExplanation:\n")
+print(explanation)

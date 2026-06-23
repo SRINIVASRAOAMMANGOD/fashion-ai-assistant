@@ -18,9 +18,36 @@ class FashionAssistant:
     def extract_intent(self, query):
 
         prompt = f"""
-Extract fashion preferences from the query.
+Extract fashion preferences.
 
-Return JSON only.
+Return valid JSON only.
+
+Rules:
+- If gender is not explicitly mentioned, return null.
+- Do not assume gender.
+- If style is not explicitly mentioned, return null.
+- Map user occasions to the closest fashion occasion.
+
+Available occasions:
+casual
+party
+office
+festive
+wedding
+sports
+vacation
+winter
+
+Examples:
+beach -> vacation
+beach vacation -> vacation
+interview -> office
+office meeting -> office
+gym -> sports
+workout -> sports
+college -> casual
+daily wear -> casual
+birthday party -> party
 
 Fields:
 - gender
@@ -45,7 +72,13 @@ Query:
             ]
         )
 
-        return response.choices[0].message.content
+        content = response.choices[0].message.content
+
+        content = content.replace("```json", "")
+        content = content.replace("```", "")
+        content = content.strip()
+
+        return json.loads(content)
 
     def generate_explanation(self, outfit):
 

@@ -33,13 +33,19 @@ class UserFilter:
 
             product = product.iloc[0]
 
-            if (
-                str(product["gender"]).lower()
-                == gender.lower()
-                and
-                str(product["occasion"]).lower()
-                == occasion.lower()
-            ):
+            gender_match = (
+                gender is None
+                or str(product["gender"]).lower()
+                == str(gender).lower()
+            )
+
+            occasion_match = (
+                occasion is None
+                or str(product["occasion"]).lower()
+                == str(occasion).lower()
+            )
+
+            if gender_match and occasion_match:
 
                 filtered.append({
                     "id": product["id"],

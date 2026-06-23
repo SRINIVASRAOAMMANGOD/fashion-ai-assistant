@@ -42,3 +42,4 @@ print("\nOutfits:\n", outfits_df["occasion"].value_counts(dropna=False), "\n")
 
 print("=== Category Distribution in Products ===")
 print(products_df["category"].value_counts(dropna=False))
+print(products_df["occasion"].unique())
