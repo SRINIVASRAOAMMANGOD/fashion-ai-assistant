@@ -6,8 +6,7 @@ Generates vector representations for product titles and descriptions using CLIP 
 
 import pandas as pd
 from app.utils.config import Config
-from app.embeddings.embedder import FashionEmbedder
-
+from app.embeddings.clip_embedder import FashionEmbedder
 
 def batch_generate() -> None:
     """

@@ -1,41 +1,30 @@
-"""
-Main orchestration entrypoint.
-
-Executes the CLI or schedules backend workflows for building the database and recommendation indexes.
-"""
-
-from app.utils.config import Config
-from app.embeddings.embedder import FashionEmbedder
 from app.retrieval.chroma_store import ChromaStore
-from app.recommendation.fashion_graph import FashionGraph
-from app.recommendation.compatibility_engine import CompatibilityEngine
-from app.llm.assistant import FashionAssistant
+from app.embeddings.clip_embedder import FashionEmbedder
 
+query = "formal office outfit"
 
-def run_pipeline() -> None:
-    """
-    Executes the ingestion and pipeline workflow for the outfit system.
-    """
-    config = Config()
-    print("Initializing Fashion AI Outfit Recommendation System backend pipeline...")
+embedder = FashionEmbedder()
 
-    # Load Embedder
-    embedder = FashionEmbedder(model_name=config.clip_model_name)
-    embedder.load_model()
+# Generate embedding
+query_embedding = embedder.embed_text(query)
 
-    # Load Vector DB
-    store = ChromaStore(persist_directory=config.chroma_db_path)
-    store.initialize_client()
+# Convert (1,512) -> (512,) -> list
+query_embedding = query_embedding.squeeze().tolist()
 
-    # Build Graph
-    graph = FashionGraph()
-    compat_engine = CompatibilityEngine(graph=graph)
+print("Type:", type(query_embedding))
+print("Length:", len(query_embedding))
+print("First 5 values:", query_embedding[:5])
 
-    # Initialize Assistant
-    assistant = FashionAssistant(api_key=config.gemini_api_key)
+store = ChromaStore()
 
-    print("Pipeline initialization completed successfully!")
+results = store.retrieve(
+    query_embedding=query_embedding,
+    top_k=5
+)
 
+print("\nRetrieved Products:\n")
 
-if __name__ == "__main__":
-    run_pipeline()
+# for item in results["metadatas"][0]:
+#     print(item)
+print("Collection Count:", store.collection.count())
+print(results)
