@@ -1,4 +1,4 @@
-## Step 2: Dataset Analysis
+## Dataset Analysis
 
 ### Objective
 
