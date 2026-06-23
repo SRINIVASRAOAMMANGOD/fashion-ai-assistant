@@ -1,11 +1,9 @@
 import streamlit as st
-import json
+
 from app.llm.assistant import FashionAssistant
 from app.embeddings.clip_embedder import FashionEmbedder
 from app.retrieval.chroma_store import ChromaStore
 from app.recommendation.compatibility_engine import CompatibilityEngine
-from app.recommendation.user_filter import UserFilter
-from app.recommendation.ranker import OutfitRanker
 
 st.set_page_config(page_title="Fashion Assistant")
 
@@ -19,14 +17,12 @@ query = st.text_input(
 if st.button("Recommend"):
 
     try:
-        assistant = FashionAssistant()
 
-        st.write("### Intent")
+        assistant = FashionAssistant()
 
         intent = assistant.extract_intent(query)
 
-        
-
+        st.write("### Intent")
         st.write(intent)
 
         embedder = FashionEmbedder()
@@ -34,7 +30,6 @@ if st.button("Recommend"):
         query_embedding = (
             embedder
             .embed_text(query)
-            .squeeze()
             .tolist()
         )
 
@@ -42,72 +37,76 @@ if st.button("Recommend"):
 
         results = store.retrieve(
             query_embedding=query_embedding,
-            top_k=5
+            top_k=10
         )
 
-        st.write("### Retrieved Products")
+        retrieved_ids = []
 
-        for item in results["metadatas"][0]:
-            st.write(item)
+        user_occasion = intent.get("occasion")
+
+        for idx, item in enumerate(results["metadatas"][0]):
+
+            if (
+                user_occasion
+                and item.get("occasion")
+                and item["occasion"].lower()
+                == user_occasion.lower()
+            ):
+                retrieved_ids.append(
+                    results["ids"][0][idx]
+                )
+
+        if not retrieved_ids:
+            retrieved_ids = results["ids"][0]
 
         engine = CompatibilityEngine()
 
-        # NEW
+        outfit = None
 
-        compatible_ids = []
+        for product_id in retrieved_ids:
 
-        for product_id in results["ids"][0]:
-
-            compatible_ids.extend(
-                engine.get_compatible_items(
-                    product_id
-                )
+            outfit = engine.get_outfit(
+                product_id
             )
 
-        compatible_ids = list(set(compatible_ids))
-
-        st.write("### Compatible Items")
-
-        st.write(compatible_ids)
-
-        user_filter = UserFilter()
-
-        filtered_products = user_filter.filter_products(
-            product_ids=compatible_ids,
-            gender=intent.get("gender", ""),
-            occasion=intent.get("occasion", "")
-        )
-
-        st.write("### Filtered Products")
-
-        st.write(filtered_products)
-
-        ranker = OutfitRanker()
-
-        ranked_products = ranker.rank(
-            filtered_products,
-            retrieval_score=10
-        )
+            if outfit:
+                break
 
         st.write("### Recommended Outfit")
 
-        for product in ranked_products:
-            st.write(product)
+        if outfit:
 
-        explanation = assistant.generate_explanation(
-    f"""
-    User Query: {query}
+            st.write("**Topwear**")
+            st.write(outfit["hero"])
 
-    Intent: {intent}
+            if str(outfit["second"]) != "nan":
+                st.write("**Bottomwear**")
+                st.write(outfit["second"])
 
-    Recommended Products:
-    {ranked_products}
-    """
-)
+            if str(outfit["footwear"]) != "nan":
+                st.write("**Footwear**")
+                st.write(outfit["footwear"])
 
-        st.write("### Explanation")
+            if str(outfit["accessory_1"]) != "nan":
+                st.write("**Accessory**")
+                st.write(outfit["accessory_1"])
 
-        st.write(explanation)
+            if str(outfit["accessory_2"]) != "nan":
+                st.write("**Accessory**")
+                st.write(outfit["accessory_2"])
+
+            explanation = assistant.generate_explanation(
+                str(outfit)
+            )
+
+            st.write("### Explanation")
+            st.write(explanation)
+
+        else:
+
+            st.warning(
+                "No suitable outfit found."
+            )
 
     except Exception as e:
         st.error(str(e))

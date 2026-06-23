@@ -10,17 +10,25 @@ class OutfitRanker:
 
         ranked = []
 
-        for product in products:
+        for idx, product in enumerate(products):
 
-            score = 0
+            score = retrieval_score
 
-            score += retrieval_score
+            # Prefer dresses
+            if "dress" in str(
+                product["category"]
+            ).lower():
+                score += 10
 
-            score += 5
+            # Prefer vacation categories
+            if product["occasion"] == "vacation":
+                score += 5
 
-            score += 5
-
-            score += 3
+            # Small diversity score
+            score += max(
+                0,
+                len(products) - idx
+            )
 
             product["score"] = score
 

@@ -33,11 +33,15 @@ class UserFilter:
 
             product = product.iloc[0]
 
-            gender_match = (
-                gender is None
-                or str(product["gender"]).lower()
-                == str(gender).lower()
-            )
+            if gender is None:
+                gender_match = (
+                    str(product["gender"]).lower() == "women"
+                )
+            else:
+                gender_match = (
+                    str(product["gender"]).lower()
+                    == str(gender).lower()
+    )
 
             occasion_match = (
                 occasion is None
