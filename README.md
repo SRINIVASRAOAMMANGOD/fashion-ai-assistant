@@ -1,68 +1,43 @@
-# AI Fashion Outfit Recommendation System (Internship Edition)
+# AI Fashion Outfit Recommendation System
 
-This is a simplified, production-ready implementation skeleton designed for a 2-day AI internship assignment. It sets up a clean architecture for fashion retrieval, aesthetic compatibility matching, and LLM orchestration.
+A multimodal fashion recommendation system that combines image embeddings, vector search, compatibility scoring, and LLM-powered explanations to generate personalized outfit recommendations.
 
----
-
-## Folder Structure
+## Project Structure
 
 ```text
+AI-Fashion-Outfit-Recommendation-System/
+
 ├── app/
-│   ├── main.py                             # Orchestration entrypoint
+│   ├── main.py
+│   │
 │   ├── embeddings/
-│   │   └── embedder.py                     # Multimodal CLIP embeddings service
+│   │   └── clip_embedder.py
+│   │
 │   ├── retrieval/
-│   │   └── chroma_store.py                 # ChromaDB Vector Store operations
+│   │   └── chroma_store.py
+│   │
 │   ├── recommendation/
-│   │   ├── compatibility_engine.py         # Aesthetic compatibility matching logic
-│   │   └── fashion_graph.py                # Graph modeling using NetworkX
+│   │   ├── compatibility_engine.py
+│   │   └── fashion_graph.py
+│   │
 │   ├── llm/
-│   │   └── assistant.py                    # Gemini query intent and explanation generator
+│   │   └── assistant.py
+│   │
 │   └── utils/
-│       └── config.py                       # Configuration setting registry
+│       └── config.py
 │
 ├── data/
-│   ├── products.csv                        # Product metadata (headers only)
-│   ├── outfits.csv                         # Outfit composition linkages (headers only)
-│   └── images/                             # Catalog images placeholder folder
+│   ├── products.csv
+│   ├── outfits.csv
+│   └── images/
 │
 ├── scripts/
-│   ├── dataset_analysis.py                 # Exploratory data script
-│   └── generate_embeddings.py              # Catalog batch embedding script
+│   ├── dataset_analysis.py
+│   └── generate_embeddings.py
 │
-├── streamlit_app.py                        # Web dashboard user interface
-├── requirements.txt                        # Core package dependencies
-├── .env                                    # Configuration parameters
-└── .gitignore                              # Git exclusion rules
-```
-
----
-
-## Setup Instructions
-
-### 1. Requirements
-Ensure you have Python 3.10+ installed.
-
-### 2. Configuration Setup
-Modify the local `.env` configuration file parameters:
-```env
-GEMINI_API_KEY=your_gemini_api_key
-```
-
-### 3. Installation
-Install all package dependencies:
-```bash
-pip install -r requirements.txt
-```
-
-### 4. Running Data Diagnostics
-To analyze current catalogs:
-```bash
-python -m scripts.dataset_analysis
-```
-
-### 5. Running the Web UI
-Run the Streamlit application interface:
-```bash
-streamlit run streamlit_app.py
+├── streamlit_app.py
+├── requirements.txt
+├── .env.example
+├── README.md
+└── .gitignore
 ```
