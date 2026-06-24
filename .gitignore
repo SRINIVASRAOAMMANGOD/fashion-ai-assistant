@@ -65,3 +65,10 @@ data/images/*
 !data/images/.gitkeep
 chroma_db/
 .chromadb/
+
+venv/
+venv311/
+.venv/
+__pycache__/
+*.pyc
+.env
