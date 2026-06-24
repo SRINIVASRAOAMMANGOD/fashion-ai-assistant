@@ -1,300 +1,221 @@
-# AI Fashion Outfit Recommendation System
+# AI Fashion Outfit Recommendation System 
 
-A multimodal fashion recommendation system that combines CLIP embeddings, semantic vector search, multi-modal retrieval, outfit compatibility scoring, and LLM-powered explanations to generate personalized outfit recommendations.
+An end-to-end, context-aware styling assistant that combines **multimodal computer vision**, **semantic vector search**, **rule-based outfit coordination**, and **large language models** to deliver highly personalized fashion recommendations from natural language queries.
+
+---
+
+## System Architecture
+
+The AI Fashion Outfit Recommendation System operates using two primary pipelines:
+
+1. **Offline Embedding Pipeline (Google Colab):** Precomputes and indexes product catalog features.
+2. **Online Recommendation Pipeline (Streamlit Production):** Resolves natural language user queries into coordinated, explained outfits at runtime.
+
+### Visual Pipeline
+![End-to-End System Architecture](docs/architecture.jpg)
+*Figure 1: End-to-End Pipeline of the AI Fashion Outfit Recommendation System*
+
+### Pipeline Workflow Details
+
+#### 1. Offline Embedding Pipeline
+```text
+  +------------------+     +--------------------+     +-----------------------+
+  |   products.csv   |     |   Product Images   |     | Preprocessing (Colab) |
+  | (Catalog Config) |     |  (Catalog Assets)  |     | - Image Resizing      |
+  +--------+---------+     +---------+----------+     | - Text Formatting     |
+           |                         |                +-----------+-----------+
+           +------------+------------+                            |
+                        |                                         v
+                        |                             +-----------------------+
+                        |                             |   CLIP Model (GPU)    |
+                        |                             |  clip-vit-base-patch32|
+                        v                             +-----------+-----------+
+            +-----------------------+                             |
+            | Combined Embeddings   | <---------------------------+
+            | (Image + Text Vector) |
+            +-----------+-----------+
+                        |
+                        v
+            +-----------------------+
+            |  ChromaDB Indexing    |
+            |  (Persisted Database) |
+            +-----------------------+
+```
+
+#### 2. Online Recommendation Pipeline
+```text
+      +-----------------------------------------------------------------------+
+      |                           User Query (Text)                           |
+      +-----------------------------------+-----------------------------------+
+                                          |
+                                          v
+      +-----------------------------------+-----------------------------------+
+      |             Intent Extraction (Gemini 2.5 Flash / OpenRouter)         |
+      |             Extracts: gender, age, occasion, style                    |
+      +-----------------------------------+-----------------------------------+
+                                          |
+                                          v
+      +-----------------------------------+-----------------------------------+
+      |                Query Embedding Generation (CLIP Text)                 |
+      +-----------------------------------+-----------------------------------+
+                                          |
+                                          v
+      +-----------------------------------+-----------------------------------+
+      |                    Vector Search (ChromaDB)                           |
+      |                    Retrieves Top-K (K=10) Products                    |
+      +-----------------------------------+-----------------------------------+
+                                          |
+                                          v
+      +-----------------------------------+-----------------------------------+
+      |               Multi-modal Re-ranking (Metadata Scoring)               |
+      |            Scoring: Gender Match (+30) | Occasion Match (+50)         |
+      +-----------------------------------+-----------------------------------+
+                                          |
+                                          v
+      +-----------------------------------+-----------------------------------+
+      |                  Rule-Based Compatibility Engine                      |
+      |           Combines retrieved candidate items into complete outfits    |
+      |           Scores outfits based on demographic & style rules          |
+      +-----------------------------------+-----------------------------------+
+                                          |
+                                          v
+      +-----------------------------------+-----------------------------------+
+      |         LLM Styling Explanation Generation (Gemini 2.5 Flash)         |
+      +-----------------------------------+-----------------------------------+
+                                          |
+                                          v
+      +-----------------------------------+-----------------------------------+
+      |                            Streamlit UI                               |
+      +-----------------------------------------------------------------------+
+```
+
+For a deep dive into the math, design decisions, and system performance review, check out the [Technical Documentation](TECHNICAL_DOCUMENTATION.md).
 
 ---
 
 ## Features
 
-* Multi-modal fashion retrieval using CLIP embeddings
-* Semantic product search with ChromaDB
-* User-aware recommendations based on:
-
-  * Gender
-  * Age
-  * Occasion
-  * Style Preference
-* Outfit compatibility scoring and ranking
-* LLM-powered intent extraction
-* LLM-generated outfit explanations
-* Interactive Streamlit UI
-* Developer Mode for retrieval and ranking inspection
+* **Natural Language Intent Extraction:** Uses Gemini 2.5 Flash (via OpenRouter) to extract structured fashion preferences (gender, age, occasion, style) directly from unstructured user queries.
+* **Multimodal Product Search:** Blends CLIP text and image embeddings in a shared 512-dimensional vector space to find relevant catalog items using semantic search.
+* **Persistent Vector Store:** Powered by ChromaDB for fast, local cosine-similarity retrieval.
+* **Context-Aware Re-ranking:** A custom multi-modal retriever that adjusts candidate scores using demographic and category match rules (Gender: `+30`, Occasion: `+50`, Category: `+20`).
+* **Rule-Based Compatibility Engine:** Combines individual items into curated, complete outfits (tops, bottoms, layers, footwear, accessories) based on coordination rules and style patterns.
+* **LLM Styling Explanations:** Explains the stylist rationale behind the chosen outfit components in natural language.
+* **Developer Debug Mode:** Streamlit UI toggle allowing developers to inspect intent parsing, raw ChromaDB retrieval, re-ranking scores, and raw database outputs.
 
 ---
 
-## Project Structure
+## Repository Structure
 
 ```text
 fashion-ai-assistant/
-
-├── app/
 │
+├── app/
 │   ├── embeddings/
-│   │   └── clip_embedder.py
-│   │      # Generates CLIP image and text embeddings
-│   │      # Converts fashion products and queries into vector representations
-│   │
+│   │   └── clip_embedder.py         # Generates query text embeddings using CLIP
 │   ├── llm/
-│   │   └── assistant.py
-│   │      # Gemini/OpenRouter integration
-│   │      # Extracts user intent and generates outfit explanations
-│   │
+│   │   └── assistant.py             # Interfaces with Gemini 2.5 Flash for NLU & explanations
 │   ├── recommendation/
-│   │   ├── compatibility_engine.py
-│   │   │  # Evaluates outfit compatibility
-│   │   │  # Scores and selects the best outfit candidates
-│   │   │
-│   │   └── multimodal_retriever.py
-│   │      # Multi-modal re-ranking layer
-│   │      # Combines semantic similarity with metadata matching
-│   │      # (gender, occasion, category)
-│   │
+│   │   ├── compatibility_engine.py  # Coordinates and ranks cohesive multi-item outfits
+│   │   └── multimodal_retriever.py  # Re-ranks items using category & profile rules
 │   ├── retrieval/
-│   │   └── chroma_store.py
-│   │      # ChromaDB vector database operations
-│   │      # Product indexing and semantic retrieval
-│   │
+│   │   └── chroma_store.py          # Queries persistent ChromaDB vector store
 │   └── utils/
-│       └── config.py
-│          # Centralized configuration and environment variables
+│       └── config.py                # Environment configuration loading
 │
 ├── data/
-│   │
-│   ├── chroma_db/
-│   │   # Persistent ChromaDB vector storage
-│   │
-│   ├── images/
-│   │   # Product catalog images
-│   │
-│   ├── outfits.csv
-│   │   # Outfit themes, product combinations,
-│   │   # occasion labels and compatibility data
-│   │
-│   └── products.csv
-│       # Fashion product catalog
-│       # Metadata, descriptions, categories and image paths
+│   ├── chroma_db/                   # Persisted ChromaDB vector indexing files
+│   ├── images/                      # Catalog image assets partitioned by source
+│   ├── outfits.csv                  # Stylist-curated outfit compatibility mapping
+│   └── products.csv                 # Product catalog inventory & metadata
+│
+├── docs/
+│   ├── architecture.jpg             # High-level pipeline architecture diagram
+│   └── *.md                         # Component notes & development documentation
 │
 ├── scripts/
-│   │
-│   ├── dataset_analysis.py
-│   │   # Dataset exploration and statistics
-│   │   # Used for understanding product and outfit distributions
-│   │
-│   └── generate_embeddings.py
-│       # Generates CLIP embeddings
-│       # Stores products into ChromaDB
+│   ├── dataset_analysis.py          # Script to analyze products & outfits distributions
+│   └── generate_embeddings.py       # Precomputes CLIP embeddings offline
 │
-├── streamlit_app.py
-│   # Main Streamlit frontend
-│   # User interface, retrieval workflow,
-│   # recommendation display and Developer Mode
-│
-├── requirements.txt
-│   # Project dependencies
-│
-├── .env.example
-│   # Example environment configuration
-│
-├── README.md
-│   # Project documentation
-│
-└── .gitignore
-    # Git ignored files and directories
-```
-
+├── .env.example                     # Reference file for environment keys
+├── .gitignore                       # Standard git ignore definitions
+├── implementation_plan.md           # Documentation for project planning
+├── README.md                        # Project landing page & quick start guide
+├── requirements.txt                 # Project python dependency manifest
+├── runtime.txt                      # Runtime configuration target for deployment
+├── streamlit_app.py                 # Main Streamlit frontend application
+└── TECHNICAL_DOCUMENTATION.md       # Comprehensive system design documentation
 ```
 
 ---
 
-# System Architecture
+## Quick Start Guide
 
-```text
-User Query
-      │
-      ▼
-Intent Extraction (Gemini/OpenRouter)
-      │
-      ▼
-CLIP Text Embedding
-      │
-      ▼
-ChromaDB Semantic Retrieval
-      │
-      ▼
-Multi-modal Re-ranking
-  • Visual Similarity
-  • Gender Matching
-  • Occasion Matching
-  • Category Matching
-      │
-      ▼
-Compatibility Engine
-      │
-      ▼
-Outfit Ranking
-      │
-      ▼
-LLM Explanation Generation
-      │
-      ▼
-Streamlit User Interface
-```
-
----
-
-# Technologies Used
-
-| Component             | Technology                          |
-| --------------------- | ----------------------------------- |
-| Frontend              | Streamlit                           |
-| Computer Vision       | CLIP (ViT-B/32)                     |
-| Vector Database       | ChromaDB                            |
-| Embeddings            | CLIP Image & Text Embeddings        |
-| Retrieval             | Semantic Vector Search              |
-| Recommendation Engine | Hybrid Content-Based Recommendation |
-| Multi-modal Retrieval | Metadata + Embedding Re-ranking     |
-| LLM                   | Gemini via OpenRouter               |
-| Data Processing       | Pandas                              |
-
----
-
-# Recommendation Pipeline
-
-### 1. Intent Extraction
-
-The user's natural language query is analyzed using Gemini/OpenRouter to extract:
-
-* Gender
-* Age
-* Occasion
-* Style Preference
-
-Example:
-
-```json
-{
-  "gender": "female",
-  "age": 35,
-  "occasion": "office",
-  "style": "formal"
-}
-```
-
----
-
-### 2. Semantic Retrieval
-
-The extracted query is converted into a CLIP text embedding and searched against product embeddings stored in ChromaDB.
-
-Returns:
-
-* Top-K semantically relevant products
-* Associated metadata
-
----
-
-### 3. Multi-modal Re-ranking
-
-Retrieved products are re-ranked using:
-
-* Gender match
-* Occasion match
-* Product category relevance
-* Metadata similarity
-
-This improves recommendation accuracy beyond pure vector similarity.
-
----
-
-### 4. Outfit Compatibility Scoring
-
-Candidate outfits are evaluated using:
-
-* Occasion compatibility
-* Gender compatibility
-* Theme relevance
-* Product relationships
-
-The highest-scoring outfit is selected.
-
----
-
-### 5. Explanation Generation
-
-The final outfit is passed to Gemini/OpenRouter to generate a concise explanation describing:
-
-* Why the outfit matches the occasion
-* Why it fits the user's preferences
-* Why it is appropriate for the user
-
----
-
-# Setup Instructions
-
-## Clone Repository
-
+### 1. Clone the Repository
 ```bash
 git clone <repository-url>
 cd fashion-ai-assistant
 ```
 
-## Install Dependencies
-
+### 2. Set Up Virtual Environment & Dependencies
+We recommend using Python 3.11. Build and activate a virtual environment, then install requirements:
 ```bash
+python -m venv venv
+# On Windows:
+.\venv\Scripts\activate
+# On Linux/macOS:
+source venv/bin/activate
+
 pip install -r requirements.txt
 ```
 
-## Configure Environment
-
-Create a `.env` file:
-
+### 3. Configure Environment Variables
+Create a `.env` file in the root directory and add your OpenRouter credentials:
 ```env
-OPENROUTER_API_KEY=your_api_key
+OPENROUTER_API_KEY=your_openrouter_api_key
 OPENROUTER_MODEL=google/gemini-2.5-flash
 ```
 
-## Generate Embeddings
-
+### 4. Initialize the Vector Store (Optional)
+If you need to regenerate the ChromaDB vector database locally from the raw catalog:
 ```bash
 python -m scripts.generate_embeddings
 ```
+*(Note: To keep the production app lightweight, embeddings were precomputed offline using a GPU-accelerated Google Colab environment to save RAM).*
 
-## Run Application
-
+### 5. Launch the Streamlit App
+Run the local Streamlit development server:
 ```bash
 streamlit run streamlit_app.py
 ```
+The application will open automatically at `http://localhost:8501`.
 
 ---
 
-# Example Queries
+## Example Queries to Try
 
-```text
-Need a formal office outfit for a 35 year old woman
-```
-
-```text
-Suggest a professional office look for a 28 year old man
-```
-
-```text
-Recommend a stylish vacation outfit for a young woman
-```
-
-```text
-Suggest a workout outfit for a 25 year old male
-```
+* **Formal Office:** *"Need a formal office outfit for a 35 year old woman"*
+* **Smart Casual:** *"Suggest a professional office look for a 28 year old man"*
+* **Beach Vacation:** *"Recommend a stylish vacation outfit for a young woman"*
+* **Activewear:** *"Suggest a workout outfit for a 25 year old male"*
+* **Ethnic Festive:** *"Suggest a traditional ethnic wedding outfit for a woman"*
 
 ---
 
-# Future Improvements
+## Technical Implementation Highlights
 
-* Fashion Graph-Based Recommendations
-* Visual Similarity Search from Uploaded Images
-* Personalized User Profiles
-* Learning-Based Outfit Ranking
-* Feedback-Driven Recommendations
-* Advanced Hybrid Search
+* **Precomputed Vectors:** To bypass the RAM limitations of free cloud hosting platforms, product image and metadata embeddings are precomputed offline and persisted into ChromaDB.
+* **Blended Embeddings:** Blends image and text embeddings into a single representation using the equation:
+  $$\vec{v}_{combined} = \text{Normalize}\left( \alpha \vec{v}_{img} + (1 - \alpha) \vec{v}_{txt} \right)$$
+* **Strict Gender/Occasion Fallbacks:** The compatibility engine enforces demographic safety. If the user query specifies a gender and occasion, it filters for exact matches. If no match is found, it falls back to partial metadata matches to guarantee a valid output.
 
-```
-```
+For a full explanation of design tradeoffs, system constraints, deployment setups, and optimization strategies, please refer to [TECHNICAL_DOCUMENTATION.md](TECHNICAL_DOCUMENTATION.md).
+
+---
+
+## Future Roadmap
+
+1. **Fashion Graph recommendations:** Model brand compatibility, color theory rules, and sizing categories using Graph Neural Networks (GNNs).
+2. **Hybrid Keyword + Vector Search:** Integrate BM25 search with dense CLIP embeddings to boost exact keyword match performance.
+3. **Deep Similarity Networks:** Train Siamese or Contrastive neural networks directly on user outfits to learn compatibility weights instead of relying on rigid rules.
+4. **User Profile Personalization:** Store sizing history, brand affinity, and past feedback to tailor recommendations.
