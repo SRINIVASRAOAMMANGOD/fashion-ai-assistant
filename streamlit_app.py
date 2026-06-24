@@ -6,11 +6,21 @@ from app.llm.assistant import FashionAssistant
 from app.embeddings.clip_embedder import FashionEmbedder
 from app.retrieval.chroma_store import ChromaStore
 from app.recommendation.compatibility_engine import CompatibilityEngine
+from app.recommendation.multimodal_retriever import MultiModalRetriever
+
+retriever = MultiModalRetriever()
 
 st.set_page_config(
     page_title="Fashion Assistant",
     layout="wide"
 )
+
+with st.sidebar:
+    st.title("Developer Tools")
+    debug_mode = st.toggle(
+        "Developer Mode",
+        value=False
+    )
 
 products_df = pd.read_csv(
     "data/products.csv"
@@ -52,15 +62,6 @@ if st.button("Recommend"):
 
         intent = assistant.extract_intent(query)
 
-        st.subheader("Detected Intent")
-
-        st.json({
-            "gender": intent.get("gender"),
-            "age": intent.get("age"),
-            "occasion": intent.get("occasion"),
-            "style": intent.get("style")
-        })
-
         embedder = FashionEmbedder()
 
         parts = []
@@ -79,10 +80,6 @@ if st.button("Recommend"):
         if not search_text:
             search_text = query
 
-        st.write(
-            f"Search Query: {search_text}"
-        )
-
         query_embedding = (
             embedder
             .embed_text(search_text)
@@ -96,13 +93,74 @@ if st.button("Recommend"):
             top_k=10
         )
 
-        st.write("Retrieved IDs")
-        st.write(results["ids"][0])
+        scored_products = []
 
-        st.write("Retrieved Metadata")
-        st.write(results["metadatas"][0])
+        for idx, metadata in enumerate(
+            results["metadatas"][0]
+        ):
 
-        retrieved_ids = results["ids"][0]
+            score = 0
+
+            if intent.get("gender"):
+
+                gender = metadata.get(
+                    "gender",
+                    ""
+                ).lower()
+
+                if (
+                    intent["gender"] == "male"
+                    and gender == "men"
+                ):
+                    score += 30
+
+                elif (
+                    intent["gender"] == "female"
+                    and gender == "women"
+                ):
+                    score += 30
+
+            # Occasion Match
+            if (
+                intent.get("occasion")
+                and metadata.get("occasion")
+            ):
+
+                if (
+                    metadata["occasion"].lower()
+                    ==
+                    intent["occasion"].lower()
+                ):
+                    score += 50
+
+            # Category Bonus
+            category = str(
+                metadata.get("category", "")
+            ).lower()
+
+            if (
+                intent.get("occasion")
+                == "office"
+                and "formal" in category
+            ):
+                score += 20
+
+            scored_products.append(
+                (
+                    score,
+                    results["ids"][0][idx]
+                )
+            )
+
+            scored_products.sort(
+                reverse=True
+            )
+
+            retrieved_ids = [
+                product_id
+                for score, product_id
+                in scored_products
+            ]
 
         engine = CompatibilityEngine()
 
@@ -112,21 +170,48 @@ if st.button("Recommend"):
             query=query
         )
 
-        st.subheader("Outfit Selection Debugging")
+        if debug_mode:
+            tab1, tab2, tab3, tab4 = st.tabs([
+                "Intent",
+                "Retrieval",
+                "Ranking",
+                "Raw Output"
+            ])
 
-        if candidates:
-            debug_data = []
-            for cand in candidates:
-                debug_data.append({
-                    "selected product_id": cand["product_id"],
-                    "candidate outfit theme": cand["theme"],
-                    "candidate outfit occasion": cand["occasion"],
-                    "candidate outfit gender": cand["gender"],
-                    "candidate outfit score": cand["score"]
+            with tab1:
+                st.json({
+                    "gender": intent.get("gender"),
+                    "age": intent.get("age"),
+                    "occasion": intent.get("occasion"),
+                    "style": intent.get("style")
                 })
-            st.dataframe(pd.DataFrame(debug_data), use_container_width=True)
-        else:
-            st.write("No candidate outfits evaluated.")
+
+            with tab2:
+                st.subheader("Retrieved IDs")
+                st.write(results["ids"][0])
+                st.subheader("Retrieved Metadata")
+                st.write(results["metadatas"][0])
+
+            with tab3:
+                st.subheader("Multi-modal Ranked IDs")
+                st.write(retrieved_ids)
+                st.subheader("Ranking Dataframe")
+                if candidates:
+                    debug_data = []
+                    for cand in candidates:
+                        debug_data.append({
+                            "selected product_id": cand["product_id"],
+                            "candidate outfit theme": cand["theme"],
+                            "candidate outfit occasion": cand["occasion"],
+                            "candidate outfit gender": cand["gender"],
+                            "candidate outfit score": cand["score"]
+                        })
+                    st.dataframe(pd.DataFrame(debug_data), use_container_width=True)
+                else:
+                    st.write("No candidate outfits evaluated.")
+
+            with tab4:
+                st.json(outfit)
 
         st.subheader("Recommended Outfit")
 
@@ -168,7 +253,7 @@ if st.button("Recommend"):
                         st.image(
                             image_path,
                             caption=label,
-                            use_container_width=True
+                            width="stretch"
                         )
 
             st.markdown("---")
