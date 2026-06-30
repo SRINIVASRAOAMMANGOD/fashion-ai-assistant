@@ -1,4 +1,4 @@
-# AI Fashion Outfit Recommendation System 
+# StyleSense Fashion Outfit Recommendation System 
 
 An end-to-end, context-aware styling assistant that combines **multimodal computer vision**, **semantic vector search**, **rule-based outfit coordination**, and **large language models** to deliver highly personalized fashion recommendations from natural language queries.
 
@@ -206,6 +206,7 @@ The application will open automatically at `http://localhost:8501`.
 
 * **Precomputed Vectors:** To bypass the RAM limitations of free cloud hosting platforms, product image and metadata embeddings are precomputed offline and persisted into ChromaDB.
 * **Blended Embeddings:** Blends image and text embeddings into a single representation using the equation:
+
   $$\vec{v}_{combined} = \text{Normalize}\left( \alpha \vec{v}_{img} + (1 - \alpha) \vec{v}_{txt} \right)$$
 * **Strict Gender/Occasion Fallbacks:** The compatibility engine enforces demographic safety. If the user query specifies a gender and occasion, it filters for exact matches. If no match is found, it falls back to partial metadata matches to guarantee a valid output.
 

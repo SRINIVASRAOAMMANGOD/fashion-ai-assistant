@@ -47,7 +47,7 @@ def get_image_path(product_id):
     )
 
 
-st.title("AI Fashion Outfit Recommendation System")
+st.title("StyleSense Fashion Outfit Recommendation System")
 
 query = st.text_input(
     "Enter your fashion query",
