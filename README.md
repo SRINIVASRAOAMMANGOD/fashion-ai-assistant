@@ -205,9 +205,7 @@ The application will open automatically at `http://localhost:8501`.
 ## Technical Implementation Highlights
 
 * **Precomputed Vectors:** To bypass the RAM limitations of free cloud hosting platforms, product image and metadata embeddings are precomputed offline and persisted into ChromaDB.
-* **Blended Embeddings:** Blends image and text embeddings into a single representation using the equation:
-
-  $$\vec{v}_{combined} = \text{Normalize}\left( \alpha \vec{v}_{img} + (1 - \alpha) \vec{v}_{txt} \right)$$
+* **Blended Embeddings:** Blends image and text embeddings into a single representation using the equation: $\vec{v}_{combined} = \text{Normalize}\left( \alpha \vec{v}_{img} + (1 - \alpha) \vec{v}_{txt} \right)$
 * **Strict Gender/Occasion Fallbacks:** The compatibility engine enforces demographic safety. If the user query specifies a gender and occasion, it filters for exact matches. If no match is found, it falls back to partial metadata matches to guarantee a valid output.
 
 For a full explanation of design tradeoffs, system constraints, deployment setups, and optimization strategies, please refer to [TECHNICAL_DOCUMENTATION.md](TECHNICAL_DOCUMENTATION.md).
