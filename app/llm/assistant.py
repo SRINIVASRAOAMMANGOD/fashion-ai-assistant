@@ -18,17 +18,27 @@ class FashionAssistant:
     def extract_intent(self, query):
 
         prompt = f"""
-Extract fashion preferences.
+Extract the user's explicitly stated fashion intent.
 
 Return valid JSON only.
 
 Rules:
 - If gender is not explicitly mentioned, return null.
 - If age is not explicitly mentioned, return null.
-- Do not assume gender.
-- Do not assume age.
-- If style is not explicitly mentioned, return null.
-- Map user occasions to the closest fashion occasion.
+- Do not infer gender, age, region, culture, color, budget, or style.
+- Keep regional or cultural style separate from general style. For example,
+  "a wedding in Europe" means region_style "European-inspired"; do not
+  silently map it to ethnic, Indian, or western clothing.
+- Map the occasion to one of the supported values only when the user's intent
+  reasonably matches it. Otherwise return null.
+- Preserve explicit style, regional, color, and other clothing requirements.
+- Put additional explicit requirements not covered by another field in
+  style_preferences as short phrases. Do not repeat occasion, gender, age, or
+  generic context such as "wedding guest" there. Return an empty list when
+  there are no additional clothing requirements.
+- max_budget_inr must be a number in INR when an explicit budget is provided;
+  otherwise return null.
+- Return all keys in the schema, even when their value is null or an empty list.
 
 Available occasions:
 casual
@@ -59,7 +69,11 @@ Output:
     "gender": "male",
     "age": 22,
     "occasion": "party",
-    "style": null
+    "style": null,
+    "region_style": null,
+    "colors": [],
+    "max_budget_inr": null,
+    "style_preferences": []
 }}
 
 Input:
@@ -70,7 +84,26 @@ Output:
     "gender": "female",
     "age": 30,
     "occasion": "casual",
-    "style": "smart casual"
+    "style": "smart casual",
+    "region_style": null,
+    "colors": [],
+    "max_budget_inr": null,
+    "style_preferences": []
+}}
+
+Input:
+I need a European-inspired wedding guest outfit under 7000 rupees, in navy
+
+Output:
+{{
+    "gender": null,
+    "age": null,
+    "occasion": "wedding",
+    "style": null,
+    "region_style": "European-inspired",
+    "colors": ["navy"],
+    "max_budget_inr": 7000,
+    "style_preferences": []
 }}
 
 Fields:
@@ -78,6 +111,10 @@ Fields:
 - age
 - occasion
 - style
+- region_style
+- colors
+- max_budget_inr
+- style_preferences
 
 Query:
 {query}
@@ -88,7 +125,7 @@ Query:
                 "OPENROUTER_MODEL",
                 "google/gemini-2.5-flash"
             ),
-            max_tokens=100,
+            max_tokens=220,
             messages=[
                 {
                     "role": "user",
@@ -99,11 +136,24 @@ Query:
 
         content = response.choices[0].message.content
 
-        content = content.replace("```json", "")
-        content = content.replace("```", "")
-        content = content.strip()
+        if content is None:
+            raise ValueError("The language model returned an empty intent response.")
 
-        return json.loads(content)
+        content = content.replace("```json", "").replace("```", "").strip()
+        intent = json.loads(content)
+
+        if not isinstance(intent, dict):
+            raise ValueError("The language model returned an invalid intent response.")
+
+        intent.setdefault("gender", None)
+        intent.setdefault("age", None)
+        intent.setdefault("occasion", None)
+        intent.setdefault("style", None)
+        intent.setdefault("region_style", None)
+        intent.setdefault("colors", [])
+        intent.setdefault("max_budget_inr", None)
+        intent.setdefault("style_preferences", [])
+        return intent
 
     def generate_explanation(
         self,
@@ -144,3 +194,41 @@ Do not mention information that is not present in the outfit.
         )
 
         return response.choices[0].message.content
+
+    def generate_inspiration(self, query, intent=None):
+        prompt = f"""
+You are a fashion stylist. The available product catalogue did not contain
+an outfit that met every explicit requirement in this request.
+
+User request:
+{query}
+
+Extracted intent:
+{json.dumps(intent or {}, ensure_ascii=False)}
+
+Give a brief, useful outfit idea for inspiration only. Do not name brands,
+retailers, specific products, prices, or claim that anything is in stock.
+Use generic garment descriptions, and do not replace a requested regional,
+cultural, or other explicit style with a different one. If the request is
+ambiguous, state that briefly and ask one focused follow-up question.
+Keep the answer to 3-5 sentences.
+"""
+
+        response = self.client.chat.completions.create(
+            model=os.getenv(
+                "OPENROUTER_MODEL",
+                "google/gemini-2.5-flash"
+            ),
+            max_tokens=220,
+            messages=[
+                {
+                    "role": "user",
+                    "content": prompt
+                }
+            ]
+        )
+
+        content = response.choices[0].message.content
+        if content is None:
+            raise ValueError("The language model returned an empty inspiration response.")
+        return content.strip()

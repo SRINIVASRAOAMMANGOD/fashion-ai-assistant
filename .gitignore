@@ -6,10 +6,16 @@ __pycache__/
 # Build
 build/
 dist/
+node_modules/
+.vite/
 *.egg-info/
 
 # Testing
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.cache/
 .coverage
 htmlcov/
 
@@ -20,6 +26,7 @@ htmlcov/
 venv/
 venv311/
 ENV/
+env/
 
 # IDE
 .vscode/

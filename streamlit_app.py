@@ -66,14 +66,18 @@ if st.button("Recommend"):
 
         parts = []
 
-        if intent.get("gender"):
-            parts.append(intent["gender"])
+        for field in ("gender", "occasion", "style", "region_style"):
+            if intent.get(field):
+                parts.append(str(intent[field]))
 
-        if intent.get("occasion"):
-            parts.append(intent["occasion"])
+        for field in ("colors", "style_preferences"):
+            values = intent.get(field) or []
+            if isinstance(values, str):
+                values = [values]
+            parts.extend(str(value) for value in values if value)
 
-        if intent.get("style"):
-            parts.append(intent["style"])
+        if intent.get("max_budget_inr") is not None:
+            parts.append(f"under INR {intent['max_budget_inr']}")
 
         search_text = " ".join(parts)
 
@@ -183,7 +187,11 @@ if st.button("Recommend"):
                     "gender": intent.get("gender"),
                     "age": intent.get("age"),
                     "occasion": intent.get("occasion"),
-                    "style": intent.get("style")
+                    "style": intent.get("style"),
+                    "region_style": intent.get("region_style"),
+                    "colors": intent.get("colors"),
+                    "max_budget_inr": intent.get("max_budget_inr"),
+                    "style_preferences": intent.get("style_preferences")
                 })
 
             with tab2:
@@ -204,7 +212,10 @@ if st.button("Recommend"):
                             "candidate outfit theme": cand["theme"],
                             "candidate outfit occasion": cand["occasion"],
                             "candidate outfit gender": cand["gender"],
-                            "candidate outfit score": cand["score"]
+                            "candidate outfit score": cand["score"],
+                            "unmet preferences": ", ".join(
+                                cand["unmet_preferences"]
+                            )
                         })
                     st.dataframe(pd.DataFrame(debug_data), use_container_width=True)
                 else:
@@ -253,7 +264,7 @@ if st.button("Recommend"):
                         st.image(
                             image_path,
                             caption=label,
-                            width="stretch"
+                            use_container_width=True
                         )
 
             st.markdown("---")
@@ -290,7 +301,17 @@ if st.button("Recommend"):
         else:
 
             st.warning(
-                "No suitable outfit found."
+                "No catalogue outfit meets all the explicit requirements."
+            )
+            st.caption(
+                "The suggestion below is AI-generated inspiration only, "
+                "not a catalogue product or availability claim."
+            )
+            st.write(
+                assistant.generate_inspiration(
+                    query=query,
+                    intent=intent
+                )
             )
 
     except Exception as e:

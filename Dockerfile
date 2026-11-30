@@ -1,33 +1,19 @@
-FROM python:3.11-slim
+FROM node:22-alpine AS frontend-build
 
-# Set environment variables for Python and Streamlit
-ENV PYTHONUNBUFFERED=1 \
-    PYTHONDONTWRITEBYTECODE=1 \
-    STREAMLIT_SERVER_PORT=7860 \
-    STREAMLIT_SERVER_ADDRESS=0.0.0.0 \
-    STREAMLIT_SERVER_HEADLESS=true \
-    STREAMLIT_BROWSER_GATHER_USAGE_STATS=false
+WORKDIR /app/frontend
 
-# Create a non-root user with UID 1000 for Hugging Face Spaces compatibility
-RUN useradd -m -u 1000 user
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
 
-# Set the working directory
-WORKDIR /app
+COPY frontend/ ./
+RUN npm run build
 
-# Copy requirements.txt first to leverage Docker layer caching
-COPY --chown=user:user requirements.txt /app/requirements.txt
+FROM nginxinc/nginx-unprivileged:alpine
 
-# Install dependencies using pip and --no-cache-dir to optimize image size
-RUN pip install --no-cache-dir -r /app/requirements.txt
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=frontend-build /app/frontend/dist /usr/share/nginx/html
+COPY data/images/ /usr/share/nginx/html/
 
-# Copy the entire project into the container
-COPY --chown=user:user . /app
-
-# Switch to the non-root user
-USER user
-
-# Expose port 7860
 EXPOSE 7860
 
-# Start the Streamlit application
-CMD ["streamlit", "run", "streamlit_app.py", "--server.port=7860", "--server.address=0.0.0.0"]
+CMD ["nginx", "-g", "daemon off;"]

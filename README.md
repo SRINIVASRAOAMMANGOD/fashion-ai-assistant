@@ -51,7 +51,7 @@ The AI Fashion Outfit Recommendation System operates using two primary pipelines
                                           v
       +-----------------------------------+-----------------------------------+
       |             Intent Extraction (Gemini 2.5 Flash / OpenRouter)         |
-      |             Extracts: gender, age, occasion, style                    |
+      |     Extracts: occasion, style, region, colors, budget & constraints    |
       +-----------------------------------+-----------------------------------+
                                           |
                                           v
@@ -95,7 +95,7 @@ For a deep dive into the math, design decisions, and system performance review, 
 
 ## Features
 
-* **Natural Language Intent Extraction:** Uses Gemini 2.5 Flash (via OpenRouter) to extract structured fashion preferences (gender, age, occasion, style) directly from unstructured user queries.
+* **Natural Language Intent Extraction:** Uses Gemini 2.5 Flash (via OpenRouter) to extract explicit fashion preferences, including occasion, style, regional style, colors, budget, and additional clothing requirements.
 * **Multimodal Product Search:** Blends CLIP text and image embeddings in a shared 512-dimensional vector space to find relevant catalog items using semantic search.
 * **Persistent Vector Store:** Powered by ChromaDB for fast, local cosine-similarity retrieval.
 * **Context-Aware Re-ranking:** A custom multi-modal retriever that adjusts candidate scores using demographic and category match rules (Gender: `+30`, Occasion: `+50`, Category: `+20`).
@@ -206,7 +206,8 @@ The application will open automatically at `http://localhost:8501`.
 
 * **Precomputed Vectors:** To bypass the RAM limitations of free cloud hosting platforms, product image and metadata embeddings are precomputed offline and persisted into ChromaDB.
 * **Blended Embeddings:** Fuses visual and text embeddings into a single representation.
-* **Strict Gender/Occasion Fallbacks:** The compatibility engine enforces demographic safety. If the user query specifies a gender and occasion, it filters for exact matches. If no match is found, it falls back to partial metadata matches to guarantee a valid output.
+* **Explicit-Preference Matching:** The compatibility engine will not present an outfit as a match when its catalogue data conflicts with an explicit gender, occasion, style, regional, color, clothing, or total-outfit budget requirement.
+* **Inspiration-Only Fallback:** When no catalogue outfit satisfies the explicit requirements, the Streamlit app asks the LLM for a generic inspiration idea. It is labeled as generated inspiration, not a catalogue product, price, or availability claim.
 
 For a full explanation of design tradeoffs, system constraints, deployment setups, and optimization strategies, please refer to [TECHNICAL_DOCUMENTATION.md](TECHNICAL_DOCUMENTATION.md).
 
