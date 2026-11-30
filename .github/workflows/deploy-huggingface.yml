@@ -1,0 +1,163 @@
+name: Deploy to Hugging Face Spaces
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: GitHub branch, tag, or commit SHA to deploy
+        required: false
+        default: main
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-huggingface-space
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Synchronize Space
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the selected GitHub commit with LFS assets
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          fetch-depth: 0
+          lfs: true
+
+      - name: Install and verify Git LFS
+        shell: bash
+        run: |
+          set -euo pipefail
+          git lfs version
+          git lfs install --skip-repo
+          git lfs fsck --objects
+
+          if git lfs ls-files | grep -q ' - '; then
+            echo "::error::Git LFS checkout left one or more pointer files instead of their assets."
+            exit 1
+          fi
+
+      - name: Synchronize files and deploy commit to Hugging Face
+        shell: bash
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          if [[ -z "${HF_TOKEN:-}" ]]; then
+            echo "::error::The HF_TOKEN repository secret is not configured."
+            exit 1
+          fi
+
+          source_sha="$(git rev-parse HEAD)"
+          source_subject="$(git log -1 --format=%s "$source_sha")"
+          source_body="$(git log -1 --format=%b "$source_sha")"
+          if [[ -z "$source_subject" ]]; then
+            echo "::error::Could not retrieve the checked-out GitHub commit message."
+            exit 1
+          fi
+
+          hf_dir="$RUNNER_TEMP/huggingface-space"
+          askpass="$RUNNER_TEMP/hf-askpass"
+          cat > "$askpass" <<'ASKPASS'
+          #!/bin/sh
+          case "$1" in
+            *Username*) printf '%s\n' 'srinivastech' ;;
+            *Password*) printf '%s\n' "$HF_TOKEN" ;;
+            *) exit 1 ;;
+          esac
+          ASKPASS
+          chmod 700 "$askpass"
+          export GIT_ASKPASS="$askpass"
+          export GIT_TERMINAL_PROMPT=0
+
+          GIT_LFS_SKIP_SMUDGE=1 git clone --branch main --single-branch \
+            https://huggingface.co/spaces/srinivastech/fashionai "$hf_dir"
+          git -C "$hf_dir" lfs install --local
+
+          if git -C "$hf_dir" log --format=%B | grep -Fxq "GitHub-Source-Commit: $source_sha"; then
+            echo "GitHub commit $source_sha is already deployed; skipping duplicate deployment."
+            exit 0
+          fi
+
+          if [[ ! -f "$hf_dir/README.md" ]]; then
+            echo "::error::The Space README.md is missing; refusing to deploy without its Space metadata."
+            exit 1
+          fi
+          readme_before="$(sha256sum "$hf_dir/README.md" | cut -d ' ' -f 1)"
+
+          previous_source_sha="$(
+            git -C "$hf_dir" log -1 --format=%B --fixed-strings \
+              --grep='GitHub-Source-Commit:' |
+              sed -n 's/^GitHub-Source-Commit: \([0-9a-f]\{40\}\)$/\1/p' |
+              head -n 1
+          )"
+
+          mapfile -d '' -t current_files < <(git ls-files -z)
+          declare -A current_paths=()
+          for path in "${current_files[@]}"; do
+            current_paths["$path"]=1
+          done
+
+          if [[ -n "$previous_source_sha" ]]; then
+            if ! git cat-file -e "${previous_source_sha}^{commit}"; then
+              echo "::error::Previously deployed GitHub commit $previous_source_sha is not available in checkout history."
+              exit 1
+            fi
+
+            mapfile -d '' -t previous_files < <(
+              git ls-tree -rz --name-only "$previous_source_sha"
+            )
+            for path in "${previous_files[@]}"; do
+              if [[ "$path" == "README.md" || "$path" == .github/* ]]; then
+                continue
+              fi
+              if [[ -z "${current_paths[$path]+present}" ]] &&
+                { [[ -f "$hf_dir/$path" ]] || [[ -L "$hf_dir/$path" ]]; }; then
+                rm -- "$hf_dir/$path"
+              fi
+            done
+          fi
+
+          for path in "${current_files[@]}"; do
+            if [[ "$path" == "README.md" || "$path" == .github/* ]]; then
+              continue
+            fi
+            destination="$hf_dir/$path"
+            mkdir -p "$(dirname "$destination")"
+            cp -p -- "$GITHUB_WORKSPACE/$path" "$destination"
+          done
+
+          readme_after="$(sha256sum "$hf_dir/README.md" | cut -d ' ' -f 1)"
+          if [[ "$readme_before" != "$readme_after" ]]; then
+            echo "::error::Space README.md changed during synchronization; refusing to deploy."
+            exit 1
+          fi
+
+          git -C "$hf_dir" add --all
+          if git -C "$hf_dir" diff --cached --quiet; then
+            echo "No file changes to deploy for GitHub commit $source_sha."
+            exit 0
+          fi
+
+          git -C "$hf_dir" config user.name "github-actions[bot]"
+          git -C "$hf_dir" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          commit_subject="Committed from GitHub: $source_subject"
+          commit_body="$(
+            printf 'GitHub repository: https://github.com/SRINIVASRAOAMMANGOD/fashion-ai-assistant\n'
+            printf 'GitHub-Source-Commit: %s\n' "$source_sha"
+            if [[ -n "$source_body" ]]; then
+              printf '\n%s\n' "$source_body"
+            fi
+          )"
+          git -C "$hf_dir" commit -m "$commit_subject" -m "$commit_body"
+
+          git -C "$hf_dir" lfs push origin HEAD
+          git -C "$hf_dir" push origin HEAD:main
