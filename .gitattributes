@@ -3,3 +3,4 @@ data/chroma_db/**/*.sqlite3 filter=lfs diff=lfs merge=lfs -text
 data/images/**/*.jpg filter=lfs diff=lfs merge=lfs -text
 data/images/**/*.jpeg filter=lfs diff=lfs merge=lfs -text
 data/images/**/*.png filter=lfs diff=lfs merge=lfs -text
+docs/architecture.jpg filter=lfs diff=lfs merge=lfs -text
